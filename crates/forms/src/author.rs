@@ -30,6 +30,13 @@ pub use look::{
 };
 pub(crate) use tree::{ensure_form, form_fonts_as_objects};
 
+impl Field {
+    /// Whether a signature value is present, including an inherited one. This does not verify it.
+    pub fn has_signature_value(&self, doc: &Document) -> bool {
+        self.kind == FieldKind::Signature && tree::holds_value(doc, self.obj)
+    }
+}
+
 /// The smallest width and height of a field's widget, in points: a smaller one is refused.
 pub const MIN_FIELD_SIDE: f64 = 4.0;
 

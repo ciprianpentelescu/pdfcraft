@@ -17,6 +17,29 @@ fn effect(ctx: &mut Context, e: XfaEffect) -> JsResult<()> {
     Ok(())
 }
 
+/// Signature workflows look up fields by their full indexed names on the PDF document.
+fn get_field(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
+    let name = text(&arg(args, 0), ctx)?;
+    let signed = host(ctx)?.borrow().doc.signatures.get(&name).copied();
+    let Some(present) = signed else {
+        let idx = host(ctx)?.borrow().nodes.iter().position(|n| n.kind == super::XfaKind::Field && n.som.as_ref() == name);
+        return match idx {
+            Some(i) => node_object(ctx, i),
+            None => Ok(JsValue::null()),
+        };
+    };
+    // Acrobat status 0 is blank, 1 is unknown. Presence alone never establishes validity.
+    let info = NativeFunction::from_copy_closure(move |_, _, ctx| {
+        Ok(ObjectInitializer::new(ctx).property(js_string!("status"), i32::from(present), Attribute::READONLY).build().into())
+    });
+    Ok(ObjectInitializer::new(ctx)
+        .property(js_string!("name"), s(&name), Attribute::READONLY)
+        .property(js_string!("type"), js_string!("signature"), Attribute::READONLY)
+        .function(info, js_string!("signatureInfo"), 0)
+        .build()
+        .into())
+}
+
 /// `event.target.exportDataObject(…)`: the document asks to open or save an attached file.
 fn export_data_object(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
     let (name, open) = data_object(args, ctx)?;
@@ -304,6 +327,7 @@ pub(super) fn install(ctx: &mut Context, event: &XfaEvent, doc: &XfaDoc, current
     // function.
     let page_count = function(ctx, NativeFunction::from_fn_ptr(layout_page_count));
     let acrobat_doc = ObjectInitializer::new(ctx)
+        .function(NativeFunction::from_fn_ptr(get_field), js_string!("getField"), 1)
         .function(NativeFunction::from_fn_ptr(create_data_object), js_string!("createDataObject"), 2)
         .function(NativeFunction::from_fn_ptr(remove_data_object), js_string!("removeDataObject"), 1)
         .function(NativeFunction::from_fn_ptr(export_data_object), js_string!("exportDataObject"), 4)

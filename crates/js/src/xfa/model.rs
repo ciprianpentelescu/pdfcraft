@@ -83,6 +83,8 @@ pub struct XfaDoc {
     pub page_count: usize,
     /// Whether the viewer highlights form fields (`app.runtimeHighlight`).
     pub highlight: bool,
+    /// Signature fields by full AcroForm name, and whether a value is present.
+    pub signatures: std::sync::Arc<std::collections::HashMap<String, bool>>,
 }
 
 /// Something a script changed or asked for.

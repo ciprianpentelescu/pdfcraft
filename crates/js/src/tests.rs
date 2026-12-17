@@ -3277,6 +3277,23 @@ mod menu_items {
         );
     }
 
+    #[test]
+    fn xfa_signature_info_distinguishes_blank_unverified_and_missing_fields() {
+        let doc = XfaDoc {
+            signatures: std::sync::Arc::new([("form[0].sig[0]".into(), false), ("form[0].sig[1]".into(), true)].into()),
+            ..Default::default()
+        };
+        let event = XfaEvent { activity: "initialize".into(), target: "form1[0].page1[0].go[0]".into(), ..Default::default() };
+        let script = r#"
+            var blank = event.target.getField("form[0].sig[0]");
+            var signed = event.target.getField("form[0].sig[1]");
+            if (blank.signatureInfo().status !== 0 || signed.signatureInfo().status !== 1 ||
+                event.target.getField("form[0].sig[2]") !== null) throw new Error("signature state");
+        "#;
+        let o = run_xfa(script, &event, &doc, &super::xfa_model::form(), Limits::default());
+        assert_eq!(o.error, None, "{o:?}");
+    }
+
     /// `app.execMenuItem` works in XFA scripts too: a click shows the attachments panel.
     #[test]
     fn xfa_scripts_show_the_attachments_panel() {

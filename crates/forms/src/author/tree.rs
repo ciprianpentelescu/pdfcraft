@@ -120,7 +120,7 @@ fn dict_has(doc: &Document, d: &Dict, key: &[u8]) -> bool {
 /// Whether the field `r`, or the nearest ancestor that has one, holds a `/V` (the entry is
 /// inheritable, ISO 32000-2 §12.7.4). The `/Parent` chain is followed at most 64 deep, as deep
 /// as the field walk goes, so a cyclic chain ends.
-fn holds_value(doc: &Document, r: ObjRef) -> bool {
+pub(super) fn holds_value(doc: &Document, r: ObjRef) -> bool {
     let mut at = r;
     for _ in 0..=64 {
         let obj = doc.get(at);
