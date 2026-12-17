@@ -401,6 +401,28 @@ fn a_button_caption_is_drawn_in_its_fields_font_size_and_color() {
     assert!(auto.contains("/Helv 14.00 Tf") && auto.contains(" 0 g"), "{auto}");
 }
 
+#[test]
+fn button_caption_centres_paragraphs_on_separate_baselines() {
+    let doc = Document::new_empty();
+    for separator in ["\u{2029}", "\u{2028}", "\r\n", "\n"] {
+        let caption = format!("Validate {separator}XML");
+        let (ops, _, _, missing) = crate::appearance::button_caption(&doc, "/Helv 8 Tf", &caption, 81.0, 24.0, 12.0);
+        assert_eq!(missing, None);
+        let text = String::from_utf8(ops).unwrap();
+        assert!(text.contains("(Validate) Tj") && text.contains("(XML) Tj"), "{text}");
+        let positions: Vec<_> = text
+            .split("1 0 0 1 ")
+            .skip(1)
+            .map(|tm| {
+                let mut numbers = tm.split_whitespace().map(|s| s.parse::<f64>().unwrap());
+                (numbers.next().unwrap(), numbers.next().unwrap())
+            })
+            .collect();
+        assert_eq!(positions.len(), 2);
+        assert!(positions[0].0 < positions[1].0 && positions[0].1 > positions[1].1);
+    }
+}
+
 /// A button caption in a font whose UCS-2 CMap holds 签 is not reported; once `set_props` adds a
 /// character beyond U+FFFF, the caption is still drawn in that font and `undrawn_fields` reports
 /// the character.

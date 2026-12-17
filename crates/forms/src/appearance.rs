@@ -389,17 +389,35 @@ fn dr_font(doc: &Document, name: &str) -> Option<(Object, FontText)> {
 /// object), and the first character drawn as `?` because the font can't show it.
 pub(crate) fn button_caption(doc: &Document, da: &str, caption: &str, width: f64, height: f64, auto: f64) -> (Vec<u8>, String, Object, Option<char>) {
     let da = parse_da(da);
-    let (name, font, enc) = match dr_font(doc, &da.font).filter(|(_, enc)| enc.can_encode(caption)) {
+    // Designer uses paragraph separators in XFA button captions. Breaks take
+    // vertical space, but aren't glyphs and must not force a fallback font.
+    let normalized = caption.replace("\r\n", "\n");
+    let lines = || normalized.split(['\n', '\r', '\u{2028}', '\u{2029}']);
+    let (name, font, enc) = match dr_font(doc, &da.font).filter(|(_, enc)| lines().all(|line| enc.can_encode(line))) {
         Some((o, enc)) => (da.font.clone(), o, enc),
         None => ("Helv".to_string(), helvetica(), FontText::WinAnsi),
     };
-    let missing = enc.first_unencodable(caption);
-    let size = if da.size > 0.0 { da.size } else { auto };
-    let tw = enc.width(caption, size);
-    let mut out =
-        format!("BT /{name} {size:.2} Tf {} 1 0 0 1 {:.3} {:.3} Tm ", da.color, (width - tw) / 2.0, (height - size * 0.7) / 2.0).into_bytes();
-    out.extend(literal(&enc.encode(caption)));
-    out.extend_from_slice(b" Tj ET\n");
+    let missing = lines().find_map(|line| enc.first_unencodable(line));
+    let mut size = if da.size > 0.0 { da.size } else { auto };
+    let count = lines().count() as f64;
+    if count > 1.0 {
+        let widest = lines().map(|line| enc.width(line.trim_end(), 1.0)).fold(0.0, f64::max);
+        size = size.min(height / (1.2 * count)).min(width / widest.max(1.0));
+    }
+    let step = size * 1.2;
+    let top = (height - size * 0.7 + (count - 1.0) * step) / 2.0;
+    let mut out = format!("BT /{name} {size:.2} Tf {} ", da.color).into_bytes();
+    for (i, line) in lines().enumerate() {
+        let line = if count > 1.0 { line.trim_end() } else { line };
+        if !line.is_empty() {
+            let x = (width - enc.width(line, size)) / 2.0;
+            let y = top - i as f64 * step;
+            out.extend(format!("1 0 0 1 {x:.3} {y:.3} Tm ").as_bytes());
+            out.extend(literal(&enc.encode(line)));
+            out.extend_from_slice(b" Tj ");
+        }
+    }
+    out.extend_from_slice(b"ET\n");
     (out, name, font, missing)
 }
 
