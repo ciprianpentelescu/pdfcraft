@@ -69,11 +69,8 @@ pub fn som_to_path(som: &str) -> DataPath {
         .collect()
 }
 
-/// The data path the object at `som` binds to: [`som_to_path`] without the areas on the way.
-/// An area is a named container in the form, so it is part of SOM expressions, but only
-/// subforms, exclusion groups and fields are data scopes: what an area holds binds under the
-/// area's parent, as Adobe's viewers write it. The template tells which segments are areas;
-/// segments it doesn't have (page-set objects, or a SOM from another template) are kept.
+/// Areas and nested subforms with an explicit unbound binding are SOM containers
+/// whose children bind in the parent data scope. Keep unknown segments as written.
 pub fn data_path(tpl: &Template, som: &str) -> DataPath {
     let mut out = DataPath::new();
     // The template children the next segment is looked up in; `None` until the root matched,
@@ -88,13 +85,14 @@ pub fn data_path(tpl: &Template, som: &str) -> DataPath {
             None if i == 0 && tpl.root.common.name.as_deref() == Some(name.as_str()) => Some(Container::Children(&tpl.root.children)),
             None => None,
             Some(children) => match named(children, &name, 0) {
+                Some(Node::Subform(sf)) if sf.data_unbound => Some(Container::Transparent(&sf.children)),
                 Some(Node::Subform(sf)) => Some(Container::Children(&sf.children)),
-                Some(Node::Area(a)) => Some(Container::Area(&a.children)),
+                Some(Node::Area(a)) => Some(Container::Transparent(&a.children)),
                 _ => None,
             },
         };
         match found {
-            Some(Container::Area(children)) => level = Some(children),
+            Some(Container::Transparent(children)) => level = Some(children),
             Some(Container::Children(children)) => {
                 level = Some(children);
                 out.push((name, index));
@@ -140,8 +138,8 @@ fn page_area_index(tpl: &Template, segments: &[(String, usize)]) -> Option<usize
 
 enum Container<'a> {
     Children(&'a [Node]),
-    /// Contents bind under the area's parent.
-    Area(&'a [Node]),
+    /// Contents bind under the container's parent.
+    Transparent(&'a [Node]),
 }
 
 /// The child of `nodes` named `name`, looking through unnamed subforms and areas (which have no

@@ -3182,6 +3182,14 @@ fn page_area_minimum_adds_pages_after_the_body_only_when_unused() {
     assert_eq!(pages(area("A", "") + &area("B", r#"<occur min="0" max="1"/>"#)), 1);
 }
 
+#[test]
+fn an_unbound_subform_keeps_its_som_but_not_its_data_scope() {
+    let source = crate::fixtures::scripted_template()
+        .replace(r#"<subform name="page1" layout="tb">"#, r#"<subform name="page1" layout="tb"><bind match="none"/>"#);
+    let (tpl, _) = parse(&source).unwrap();
+    assert_eq!(data_path(&tpl, "form[0].page1[0].table[0].row[2].item[0]"), som_to_path("form[0].table[0].row[2].item[0]"));
+}
+
 /// Areas are named in SOM expressions but are not data scopes; unnamed subforms and areas have
 /// no segment at all. What the template doesn't have is kept as it is.
 #[test]

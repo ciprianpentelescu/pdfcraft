@@ -533,6 +533,8 @@ pub struct ScriptObject {
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Subform {
+    /// A named layout container whose children bind in the parent data scope.
+    pub data_unbound: bool,
     pub common: Common,
     pub layout: Layout,
     /// `<variables><script name="…">`: JavaScript objects the subform's scripts call by name.

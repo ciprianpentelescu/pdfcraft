@@ -1096,6 +1096,7 @@ fn parse_subform(n: XmlNode, warnings: &mut Vec<String>, depth: usize, set_layou
         .and_then(|o| non_empty(o.attribute("target")))
         .or_else(|| child(n, "break").and_then(|b| non_empty(b.attribute("overflowTarget"))));
     Subform {
+        data_unbound: child(n, "bind").is_some_and(|b| b.attribute("match").is_some_and(|m| m.trim() == "none")),
         common,
         layout,
         children: children_out,
