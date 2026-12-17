@@ -53,6 +53,7 @@ fn click_only(e: &XfaEffect) -> Option<&'static str> {
         XfaEffect::Print => Some("print"),
         XfaEffect::SaveAs => Some("save"),
         XfaEffect::LaunchUrl(_) => Some("open a link"),
+        XfaEffect::AttachXml { .. } => Some("attach generated XML"),
         XfaEffect::OpenAttachment { .. } => Some("open an attached file"),
         XfaEffect::ShowPanel(_) => Some("show a side panel"),
         XfaEffect::SetFocus(_) => Some("move the focus"),
@@ -1023,6 +1024,13 @@ impl<'a, 'b> Runner<'a, 'b> {
                 XfaEffect::Print => self.run.out.requests.push(Request::Print),
                 XfaEffect::SaveAs => self.run.out.requests.push(Request::SaveAs),
                 XfaEffect::LaunchUrl(u) => self.run.out.requests.push(Request::LaunchUrl(u.clone())),
+                XfaEffect::AttachXml { name, xml } => {
+                    let key = pdfcraft_organize::add_attachment(self.doc, name, xml.as_bytes(), None, Some("application/xml"), None)
+                        .map_err(|e| e.to_string())?;
+                    if key != *name {
+                        return Err("the attachment name is already in use".into());
+                    }
+                }
                 XfaEffect::OpenAttachment { name, open } => self.run.out.requests.push(Request::OpenAttachment { name: name.clone(), open: *open }),
                 XfaEffect::ShowPanel(p) => self.run.out.requests.push(Request::ShowPanel(*p)),
                 XfaEffect::SetFocus(som) => {
@@ -1062,6 +1070,8 @@ impl<'a, 'b> Runner<'a, 'b> {
         self.check_live();
         let used = self.run.answers.used;
         let event = XfaEvent {
+            attachment_names: (ev.activity == "click" && self.doc.permissions().is_none_or(|p| p.modify()))
+                .then(|| pdfcraft_organize::attachment_keys(self.doc).into_iter().collect()),
             activity: ev.activity.clone(),
             target: ev.som.clone(),
             new_text: new_text.to_string(),

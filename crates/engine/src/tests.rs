@@ -10474,6 +10474,25 @@ fn xfa_click_calls_a_validation_method_on_a_script_object() {
     assert_eq!(out.alerts.first().map(|message| message.text.as_str()), Some("checked 2"));
 }
 
+#[test]
+fn xfa_click_attaches_generated_xml_without_overwriting_existing_files() {
+    let source = pdfcraft_xfa::fixtures::scripted_template().replace(
+        r#"xfa.host.messageBox("Hello " + qty.rawValue);"#,
+        r#"event.target.removeDataObject("report.xml");
+           event.target.createDataObject("report.xml", "&lt;report/>");"#,
+    );
+    let mut session = Session::new();
+    let id = session.open("report.pdf", None, Arc::new(pdfcraft_xfa::fixtures::shell(&source)), None).unwrap();
+    let first = session.run_javascript(id, "", Some("hello")).unwrap();
+    assert_eq!(first.error, None);
+    let bytes = session.save_bytes(id).unwrap();
+    let reopened = session.open("saved.pdf", None, bytes, None).unwrap();
+    assert_eq!(session.get(reopened).unwrap().info.attachments.len(), 1);
+    let second = session.run_javascript(reopened, "", Some("hello")).unwrap();
+    assert!(second.error.is_some_and(|e| e.contains("existing attachment")));
+    assert_eq!(session.get(reopened).unwrap().info.attachments.len(), 1);
+}
+
 /// A button on the page master runs its click script as the copy on the page that was clicked:
 /// the field it writes next to it changes on that page only.
 #[test]

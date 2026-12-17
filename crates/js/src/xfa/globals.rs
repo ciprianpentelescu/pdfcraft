@@ -24,6 +24,46 @@ fn export_data_object(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsRes
     Ok(JsValue::undefined())
 }
 
+/// Forms clear old validation reports before creating XML. An absent report
+/// needs no action. Never let a document script delete or replace user files.
+fn available_name(args: &[JsValue], ctx: &mut Context) -> JsResult<String> {
+    let name = text(&arg(args, 0), ctx)?;
+    let h = host(ctx)?.borrow();
+    let names = h.attachment_names.as_ref().ok_or_else(|| crate::error("this event cannot change attachments"))?;
+    if names.contains(&name) {
+        return Err(crate::error("a form script cannot remove or replace an existing attachment"));
+    }
+    Ok(name)
+}
+
+fn remove_data_object(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
+    available_name(args, ctx)?;
+    Ok(JsValue::undefined())
+}
+
+fn create_data_object(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
+    let xml = text(&arg(args, 1), ctx)?;
+    let name = available_name(args, ctx)?;
+    if name.len() > 255
+        || name.trim() != name
+        || name.contains(['/', '\\', ':'])
+        || name.chars().any(char::is_control)
+        || !name.to_ascii_lowercase().ends_with(".xml")
+        || !xml.trim_start().starts_with('<')
+        || xml.len() > 4 << 20
+    {
+        return Err(crate::error("only a named XML attachment up to 4 MiB is supported"));
+    }
+    let mut h = host(ctx)?.borrow_mut();
+    let e = XfaEffect::AttachXml { name, xml };
+    if !h.reserve(&e, payload(&e)) {
+        return Err(crate::error("the attachment exceeds the script output limit"));
+    }
+    h.attachment_names = None;
+    h.record(e);
+    Ok(JsValue::undefined())
+}
+
 /// `app.runtimeHighlight`: whether the viewer highlights form fields.
 fn runtime_highlight(_: &JsValue, _: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
     Ok(JsValue::from(host(ctx)?.borrow().doc.highlight))
@@ -264,6 +304,8 @@ pub(super) fn install(ctx: &mut Context, event: &XfaEvent, doc: &XfaDoc, current
     // function.
     let page_count = function(ctx, NativeFunction::from_fn_ptr(layout_page_count));
     let acrobat_doc = ObjectInitializer::new(ctx)
+        .function(NativeFunction::from_fn_ptr(create_data_object), js_string!("createDataObject"), 2)
+        .function(NativeFunction::from_fn_ptr(remove_data_object), js_string!("removeDataObject"), 1)
         .function(NativeFunction::from_fn_ptr(export_data_object), js_string!("exportDataObject"), 4)
         .accessor(js_string!("numPages"), Some(page_count), None, rw)
         .build();

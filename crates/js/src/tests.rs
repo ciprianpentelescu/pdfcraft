@@ -2905,6 +2905,23 @@ mod data_objects {
         }
     }
 
+    #[test]
+    fn attaching_xml_requires_an_authorized_click_and_a_plain_xml_name() {
+        for (activity, allowed, name) in
+            [("initialize", true, "data.xml"), ("click", false, "data.xml"), ("click", true, "../data.xml"), ("click", true, "data.exe")]
+        {
+            let event = XfaEvent {
+                activity: activity.into(),
+                attachment_names: allowed.then(Default::default),
+                target: "form1[0].page1[0].go[0]".into(),
+                ..Default::default()
+            };
+            let script = format!("event.target.createDataObject('{name}', '<data/>')");
+            let out = run_xfa(&script, &event, &XfaDoc::default(), &super::xfa_model::form(), Limits::default());
+            assert!(out.error.is_some() && out.effects.is_empty(), "{out:?}");
+        }
+    }
+
     /// In an XFA script `event.target` is the document, so `exportDataObject` works on it, while
     /// `xfa.event.target` is still the node the event happened on.
     #[test]

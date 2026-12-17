@@ -166,6 +166,9 @@ pub(crate) fn run_here_with(
     // own, so nothing it sets or changes outlives it.
     let keep = reuse && names_an_object(script, &objects);
     let mut host_state = XHost::new(root, reuse, &event.target, doc);
+    if event.activity == "click" {
+        host_state.attachment_names.clone_from(&event.attachment_names);
+    }
     host_state.answers = event.answers.clone();
     host_state.objects = if keep { objects } else { Vec::new() };
     let current = host_state.current;

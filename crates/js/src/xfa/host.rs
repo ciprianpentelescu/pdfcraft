@@ -85,6 +85,7 @@ fn flattened(root: &XfaNode) -> Vec<HNode> {
 /// The form as a script sees and changes it, with the effects it records.
 pub(crate) struct XHost {
     pub(crate) nodes: Vec<HNode>,
+    pub(crate) attachment_names: Option<std::collections::HashSet<String>>,
     pub(crate) effects: Vec<XfaEffect>,
     pub(crate) console: Vec<String>,
     pub(crate) doc: XfaDoc,
@@ -168,6 +169,7 @@ impl XHost {
         let current = nodes.iter().position(|n| &*n.som == target && n.kind != XfaKind::Form).unwrap_or(1.min(nodes.len().saturating_sub(1)));
         XHost {
             nodes,
+            attachment_names: None,
             effects: Vec::new(),
             console: Vec::new(),
             doc: doc.clone(),
